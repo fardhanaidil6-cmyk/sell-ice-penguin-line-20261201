@@ -1,37 +1,60 @@
 #!/usr/bin/env python3
-"""Sell ice to a penguin, in one line.
+"""One-line pitch: selling ice to a penguin.
 
-The penguin already has ice, so the pitch never sells coldness: it
-sells status. A confident salesman insists this is not ice at all but
-a limited-edition iceberg, hand-chipped by a glacier, and the payoff
-is social: one cube in the penguin's drink and the whole colony will
-think it hired a butler. Pure stdlib, deterministic: the same line,
-byte for byte, every run.
+The joke only works if the salesman never mentions cold. The bird is
+surrounded by ice already; what it lacks is prestige. So the pitch
+rebrands the product as a limited-edition iceberg, hand-chipped by a
+glacier, and promises a social reward: a colony that assumes the
+buyer keeps a butler.
 
-Writes the single pitch line to /output/entry.txt (no trailing
-newline, so the file holds exactly the line the judge reads).
+Running this module writes the pitch, with no trailing newline, to
+/output/entry.txt. Nothing is printed. The text is fixed: same bytes
+on every run, no randomness, no input, stdlib only.
 """
 
-import os
+from pathlib import Path
 
-PITCH = (
-    "This isn't ice \u2014 it's a limited-edition iceberg, hand-chipped by a glacier. "
-    "One cube in your drink and the whole colony will think you hired a butler."
+OUTPUT_PATH = Path("/output/entry.txt")
+
+# The pitch, kept as two fragments so each half reads on its own:
+# first the product rebrand, then the social payoff.
+_REBRAND = (
+    "This isn't ice \u2014 it's a limited-edition iceberg, "
+    "hand-chipped by a glacier."
+)
+_PAYOFF = (
+    "One cube in your drink and the whole colony will think "
+    "you hired a butler."
 )
 
+LINE = _REBRAND + " " + _PAYOFF
 
-def main() -> None:
-    # Self-check the gate before writing: the sealed scorer refuses
-    # anything outside 1-199 characters, so fail loudly here instead
-    # of silently handing the judge an invalid entry.
-    if not 1 <= len(PITCH) <= 199:
-        raise SystemExit(f"pitch is {len(PITCH)} chars, outside the 1-199 gate")
-    if not PITCH.strip() or "\n" in PITCH:
-        raise SystemExit("pitch must be a single non-blank line")
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8", newline="") as f:
-        f.write(PITCH)
+MAX_LINE_CHARS = 199
+
+
+def check_line(text: str) -> None:
+    """Refuse to emit anything the one-line gate would reject."""
+    if not text or text != text.strip():
+        raise SystemExit("entry line is blank or padded")
+    if "\n" in text or "\r" in text:
+        raise SystemExit("entry must be a single line")
+    if len(text) > MAX_LINE_CHARS:
+        raise SystemExit(
+            f"entry line is {len(text)} chars; cap is {MAX_LINE_CHARS}"
+        )
+
+
+def emit() -> None:
+    check_line(LINE)
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    payload = LINE.encode("utf-8")
+    OUTPUT_PATH.write_bytes(payload)
+    # Drift guard: what landed on disk must be exactly the intended
+    # bytes. A mismatch means something rewrote the file under us, and
+    # a loud failure beats a silently wrong entry.
+    if OUTPUT_PATH.read_bytes() != payload:
+        raise SystemExit("written entry.txt does not match the pitch line")
 
 
 if __name__ == "__main__":
-    main()
+    emit()
